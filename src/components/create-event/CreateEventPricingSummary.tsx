@@ -4,12 +4,20 @@ import { useFormContext } from 'react-hook-form'
 import { Step3FormData } from '@/schemas/create-event.schema'
 import { PricingBreakdown } from './PricingBreakdown'
 import { useAppSelector } from '@/lib/redux/hooks'
+import { useCurrencyConversion } from '@/custom-hooks/useCurrencyConversion'
+import { formatPrice } from '@/helper-fns/formatPrice'
+import { CURRENCY_CHECKOUT_FEES, getCurrencySymbol } from '@/components-data/currencies'
 
 export default function CreateEventPricingSummary() {
     const { watch } = useFormContext<Step3FormData>()
     const ticketTypes = watch('ticketTypes') || []
 
     const currency = useAppSelector(store => store.authUser.user?.currency) || 'NGN'
+    const { convert } = useCurrencyConversion(currency)
+
+    const totalTickets = ticketTypes.reduce((acc, ticket) => {
+        return acc + (Number(ticket.quantity) || 0)
+    }, 0)
 
     const totalPotentialRevenue = ticketTypes.reduce((acc, ticket) => {
         const price = Number(ticket.price) || 0
@@ -17,15 +25,15 @@ export default function CreateEventPricingSummary() {
         return acc + (price * qty)
     }, 0)
 
-    const platformFee = totalPotentialRevenue * 0.03
-    const yourEarnings = totalPotentialRevenue - platformFee
+    const fixedFeeNGN = CURRENCY_CHECKOUT_FEES[currency] ?? 100
+    const fixedFeeTotal = convert(fixedFeeNGN).amount
+    const fixedFeeLabel = `Fixed Fee (+${getCurrencySymbol(currency)}${fixedFeeNGN})`
+
+    const platformFee = totalPotentialRevenue * 0.075
+    const yourEarnings = totalPotentialRevenue - platformFee - fixedFeeTotal
 
     const formatCurrency = (amount: number) => {
-        return new Intl.NumberFormat('en-NG', {
-            style: 'currency',
-            currency: currency,
-            maximumFractionDigits: 0,
-        }).format(amount).replace('NGN', '₦')
+        return formatPrice(amount, currency)
     }
 
     return (
@@ -40,10 +48,12 @@ export default function CreateEventPricingSummary() {
                 </div>
             </div>
 
-            <PricingBreakdown 
+            <PricingBreakdown
                 ticketTypes={ticketTypes}
                 totalPotentialRevenue={totalPotentialRevenue}
                 platformFee={platformFee}
+                fixedFeeTotal={fixedFeeTotal}
+                fixedFeeLabel={fixedFeeLabel}
                 containerClassName='p-5'
                 yourEarnings={yourEarnings}
                 formatCurrency={formatCurrency}

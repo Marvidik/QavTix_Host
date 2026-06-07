@@ -15,11 +15,12 @@ interface RecentActivityTabProps {
     follower_count?: number
 }
 
-const FILTER_OPTIONS: { label: string; value: ActivityType }[] = [
+const FILTER_OPTIONS: { label: string; value: string }[] = [
+    { label: "All Activities", value: "all" },
     { label: "Sales", value: "sale" },
     { label: "Check-ins", value: "checkin" },
     { label: "Refunds", value: "refund" },
-    { label: "Withdrawals", value: "withdrawal" },
+    { label: "Payouts", value: "withdrawal" },
 ]
 
 const PREVIEW_COUNT = 4
@@ -38,7 +39,7 @@ export default function RecentActivityTab({ activities, follower_count }: Recent
     const preview = showAll ? activities : activities.slice(0, PREVIEW_COUNT)
 
     const handleFilterChange = (v: string) => {
-        const newValue = v === filterValue ? "" : v;
+        const newValue = v === filterValue || v === "all" ? "" : v;
         const params = new URLSearchParams(searchParams.toString());
         if (newValue) {
             params.set('activity_type', newValue);
@@ -52,31 +53,27 @@ export default function RecentActivityTab({ activities, follower_count }: Recent
 
     return (
         <div className="space-y-2 w-full">
-            <div className={cn("flex items-center px-4", isCompletelyEmpty ? "justify-end" : "justify-between")}>
-                {!isCompletelyEmpty && (
-                    <Select
-                        value={filterValue}
-                        onValueChange={handleFilterChange}
+            <div className="flex items-center px-4 justify-between">
+                <Select
+                    value={filterValue}
+                    onValueChange={handleFilterChange}
+                >
+                    <SelectTrigger
+                        className={cn(
+                            "border-brand-neutral-8 font-medium disabled:cursor-not-allowed disabled:opacity-65 text-xs w-fit bg-white rounded-lg border-neutral-4 hover:border-brand-neutral-5 focus:border-brand-primary-6",
+                        )}
                     >
-                        <SelectTrigger
-                            className={cn(
-                                "border-brand-neutral-8 font-medium disabled:cursor-not-allowed disabled:opacity-65 text-xs w-fit bg-white rounded-lg border-neutral-4 hover:border-brand-neutral-5 focus:border-brand-primary-6",
-                            )}
-                        >
-                            <Icon icon="hugeicons:sliders-horizontal" width="24" height="24" className="shrink-0" />
-                            <SelectValue placeholder="Filter" />
-                        </SelectTrigger>
-                        <SelectContent className='z-999'>
-                            {FILTER_OPTIONS.map((opt) => (
-                                <SelectItem key={opt.value} value={opt.value} className="text-xs">
-                                    {opt.label}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                )}
-
-
+                        <Icon icon="hugeicons:sliders-horizontal" width="24" height="24" className="shrink-0" />
+                        <SelectValue placeholder="Filter" />
+                    </SelectTrigger>
+                    <SelectContent className='z-999'>
+                        {FILTER_OPTIONS.map((opt) => (
+                            <SelectItem key={opt.value} value={opt.value} className="text-xs">
+                                {opt.label}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
                 <Badge className='bg-brand-accent-1 text-brand-accent-7'>
                     {follower_count} Followers
                 </Badge>

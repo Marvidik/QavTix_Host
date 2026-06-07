@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils'
 import { space_grotesk } from '@/lib/fonts'
 import { PricingBreakdown } from './PricingBreakdown'
 import ActionButton1 from '../custom-utils/buttons/ActionBtn1'
+import { useCurrencyConversion } from '@/custom-hooks/useCurrencyConversion'
 import { useStepper } from '@/contexts/create-event/StepperProvider'
 import { useEffect, useState } from 'react'
 import SchedulePublishModal from './SchedulePublishModal'
@@ -19,9 +20,13 @@ import ShareEventModal from '../modals/ShareEventModal'
 import { useEventCreation } from '@/contexts/create-event/CreateEventProvider'
 import { publishEvent, saveEventAsDraft, updateAndPublishEvent, updateEventAsDraft } from '@/actions/event/creation'
 import { useRouter } from 'next/navigation'
+import { EVENTS_ENDPOINT, DASHBOARD_OVERVIEW_ENDPOINT } from "@/endpoints"
 import { uploadEventMedia } from '@/helper-fns/uploadEventMedia'
 import { sanitizeEventDataForServer } from '@/lib/cloudinary'
 import { clearEventDraft } from '@/custom-hooks/UseEventDraftPersist'
+import { useQueryClient } from '@tanstack/react-query'
+import { CURRENCY_CHECKOUT_FEES, getCurrencySymbol } from '@/components-data/currencies'
+import { formatEventDate, formatEventTime } from '@/helper-fns/date-utils'
 
 
 
@@ -29,6 +34,7 @@ import { clearEventDraft } from '@/custom-hooks/UseEventDraftPersist'
 export default function CreateEventReviewStep() {
 
     const dispatch = useAppDispatch()
+    const queryClient = useQueryClient()
     const { eventData, resetForm, categories, isEditMode, eventID } = useEventCreation()
     const { goToPreviousStep } = useStepper()
 
@@ -65,14 +71,24 @@ export default function CreateEventReviewStep() {
     const currency = useAppSelector(store => store.authUser.user?.currency) || 'NGN'
     const ticketTypes = eventData.ticketsPricing?.ticketTypes || []
 
+    const { convert } = useCurrencyConversion(currency)
+
+    const totalTickets = ticketTypes.reduce((acc, ticket) => {
+        return acc + (Number(ticket.quantity) || 0)
+    }, 0)
+
     const totalPotentialRevenue = ticketTypes.reduce((acc, ticket) => {
         const price = Number(ticket.price) || 0
         const qty = Number(ticket.quantity) || 0
         return acc + (price * qty)
     }, 0)
 
-    const platformFee = totalPotentialRevenue * 0.03
-    const yourEarnings = totalPotentialRevenue - platformFee
+    const fixedFeeNGN = CURRENCY_CHECKOUT_FEES[currency] ?? 100
+    const fixedFeeTotal = convert(fixedFeeNGN).amount
+    const fixedFeeLabel = `Fixed Fee (+${getCurrencySymbol(currency)}${fixedFeeNGN})`
+
+    const platformFee = totalPotentialRevenue * 0.075
+    const yourEarnings = totalPotentialRevenue - platformFee - fixedFeeTotal
 
     const formatCurrency = (amount: number) =>
         new Intl.NumberFormat('en-NG', {
@@ -109,6 +125,9 @@ export default function CreateEventReviewStep() {
 
                 if (result.success) {
                     setStatusModal({ isOpen: true, type: 'SUCCESS', eventId: result.eventId ?? eventID })
+                    queryClient.invalidateQueries({ queryKey: ["organizer-events"] })
+                    queryClient.invalidateQueries({ queryKey: [EVENTS_ENDPOINT] })
+                    queryClient.invalidateQueries({ queryKey: [DASHBOARD_OVERVIEW_ENDPOINT] })
                     dispatch(finishConfirmAction())
                     dispatch(resetConfirmationStatus())
                     clearEventDraft()
@@ -135,8 +154,7 @@ export default function CreateEventReviewStep() {
             }
         }
         run()
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isConfirmed, lastConfirmedAction])
+    }, [isConfirmed, lastConfirmedAction, queryClient])
 
     // Schedule for later
 
@@ -163,6 +181,9 @@ export default function CreateEventReviewStep() {
                     navigateTo: NAVIGATION_LINKS.MY_EVENTS.href,
                 }))
 
+                queryClient.invalidateQueries({ queryKey: ["organizer-events"] })
+                queryClient.invalidateQueries({ queryKey: [EVENTS_ENDPOINT] })
+                queryClient.invalidateQueries({ queryKey: [DASHBOARD_OVERVIEW_ENDPOINT] })
                 clearEventDraft()
                 resetForm()
                 router.push(NAVIGATION_LINKS.MY_EVENTS.href)
@@ -242,7 +263,7 @@ export default function CreateEventReviewStep() {
                                     <Icon icon="hugeicons:calendar-04" className="size-4 shrink-0 text-brand-accent-6" />
                                     <span className="text-brand-secondary-6 text-[11px]">
                                         {eventData.basicInformation?.startDateTime
-                                            ? new Date(eventData.basicInformation.startDateTime).toLocaleDateString("en-NG", { dateStyle: "long" })
+                                            ? formatEventDate(eventData.basicInformation.startDateTime)
                                             : "March 22, 2026"}
                                     </span>
                                 </div>
@@ -251,7 +272,7 @@ export default function CreateEventReviewStep() {
                                     <Icon icon="hugeicons:clock-01" className="size-4 shrink-0 text-brand-accent-6" />
                                     <span className="text-brand-secondary-7 text-[11px]">
                                         {eventData.basicInformation?.startDateTime
-                                            ? new Date(eventData.basicInformation.startDateTime).toLocaleTimeString("en-NG", { timeStyle: "short" })
+                                            ? formatEventTime(eventData.basicInformation.startDateTime)
                                             : "12PM WAT"}
                                     </span>
                                 </div>
@@ -309,6 +330,8 @@ export default function CreateEventReviewStep() {
                                 ticketTypes={ticketTypes}
                                 totalPotentialRevenue={totalPotentialRevenue}
                                 platformFee={platformFee}
+                                fixedFeeTotal={fixedFeeTotal}
+                                fixedFeeLabel={fixedFeeLabel}
                                 yourEarnings={yourEarnings}
                                 formatCurrency={formatCurrency}
                             />
@@ -378,8 +401,6 @@ export default function CreateEventReviewStep() {
                 onShare={() => {
                     setStatusModal(prev => ({ ...prev, isOpen: false }))
                     setIsShareModalOpen(true)
-                    resetForm()
-                    clearEventDraft()
                 }}
                 onCreateAnother={() => {
                     setStatusModal(prev => ({ ...prev, isOpen: false }))
@@ -394,6 +415,8 @@ export default function CreateEventReviewStep() {
                 isOpen={isShareModalOpen}
                 onClose={() => {
                     setIsShareModalOpen(false)
+                    resetForm()
+                    clearEventDraft()
                     router.push(NAVIGATION_LINKS.MY_EVENTS.href)
                 }}
                 shareUrl={`${EVENT_DETAILS_LINK.replace("[event_id]", statusModal.eventId?.toString() || "")}`}

@@ -80,8 +80,9 @@ export const endOfMonth = (date: Date): Date => {
 
 
 export function formatDateTime(date: string | Date) {
-  const dateObj = typeof date === "string" ? new Date(date) : date
+  if (!date) return "";
 
+  const dateObj = typeof date === "string" ? new Date(date) : date
   if (isNaN(dateObj.getTime())) return ""
 
   const formattedDate = new Intl.DateTimeFormat("en-US", {
@@ -97,6 +98,20 @@ export function formatDateTime(date: string | Date) {
   }).format(dateObj)
 
   return `${formattedDate} | ${formattedTime}`
+}
+
+export function formatEventDate(date: string | Date) {
+  if (!date) return "";
+  const d = typeof date === "string" ? new Date(date) : date
+  if (isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("en-NG", { dateStyle: "long" });
+}
+
+export function formatEventTime(date: string | Date) {
+  if (!date) return "";
+  const d = typeof date === "string" ? new Date(date) : date
+  if (isNaN(d.getTime())) return "";
+  return d.toLocaleTimeString("en-NG", { timeStyle: "short" });
 }
 
 

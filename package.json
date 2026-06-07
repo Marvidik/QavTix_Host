@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev -p 3002",
+    "dev": "next dev",
     "build": "next build",
-    "start": "next start -p 3002",
+    "start": "next start",
     "lint": "eslint"
   },
   "dependencies": {
@@ -26,6 +26,7 @@
     "@radix-ui/react-tabs": "^1.1.13",
     "@radix-ui/react-tooltip": "^1.2.8",
     "@reduxjs/toolkit": "^2.11.2",
+    "@tanstack/react-query": "^5.100.14",
     "@tiptap/extension-font-family": "^3.16.0",
     "@tiptap/extension-text-align": "^3.16.0",
     "@tiptap/extension-text-style": "^3.16.0",
@@ -54,6 +55,7 @@
     "recharts": "^3.6.0",
     "resolvers": "^1.0.0",
     "tailwind-merge": "^3.4.0",
+    "tanstack": "^2.0.3",
     "uuid": "^13.0.0",
     "xlsx": "^0.18.5",
     "yup": "^1.7.1",
